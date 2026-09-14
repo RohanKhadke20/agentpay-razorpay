@@ -1,0 +1,65 @@
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Product {
+  id            String   @id @default(cuid())
+  sku           String   @unique
+  name          String
+  category      String
+  subCategory   String
+  price         Int
+  currency      String   @default("INR")
+  originalPrice Int?
+  inventory     Int
+  inStock       Boolean  @default(true)
+  rating        Float    @default(4.8)
+  reviewCount   Int      @default(0)
+  description   String
+  features      String   // JSON array string
+  image         String
+  tags          String   // JSON array string
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  orders        Order[]
+}
+
+model Order {
+  id                 String    @id @default(cuid())
+  razorpayOrderId    String?   @unique
+  razorpayPaymentId  String?   @unique
+  sku                String
+  product            Product   @relation(fields: [sku], references: [sku])
+  productName        String
+  quantity           Int       @default(1)
+  unitPrice          Int
+  totalPrice         Int
+  currency           String    @default("INR")
+  receipt            String?
+  status             String    @default("DRAFT") // DRAFT, PENDING, PAID, FAILED, CANCELLED
+  signatureVerified  Boolean   @default(false)
+  webhookReceivedAt  DateTime?
+  metadata           String?   // JSON string
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+}
+
+model AuditLog {
+  id              String   @id @default(cuid())
+  timestamp       String
+  module          String
+  tool            String?
+  message         String
+  executionTimeMs Int?
+  guardrailStatus String?  // PASSED, REJECTED, FAILED, INFO
+  confidence      Float?
+  params          String?  // JSON string
+  error           String?
+  reason          String?
+  createdAt       DateTime @default(now())
+}
