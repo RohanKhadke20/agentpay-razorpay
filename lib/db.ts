@@ -128,7 +128,10 @@ export async function getProductBySku(sku: string): Promise<ProductType | null> 
 }
 
 /**
- * Creates an order record in the database
+ * Creates an order record in the database.
+ * Idempotent: if an order with the same razorpayOrderId already exists
+ * (e.g. due to agent retry within the same 5-minute idempotency window),
+ * the existing row is returned unchanged — no duplicate is created.
  */
 export async function createDbOrder(data: {
   razorpayOrderId: string;
@@ -143,8 +146,9 @@ export async function createDbOrder(data: {
   metadata?: any;
 }) {
   await seedDatabase();
-  return await prisma.order.create({
-    data: {
+  return await prisma.order.upsert({
+    where: { razorpayOrderId: data.razorpayOrderId },
+    create: {
       razorpayOrderId: data.razorpayOrderId,
       sku: data.sku,
       productName: data.productName,
@@ -156,6 +160,7 @@ export async function createDbOrder(data: {
       status: data.status || "PENDING",
       metadata: data.metadata ? JSON.stringify(data.metadata) : null,
     },
+    update: {}, // no-op — first write wins; idempotent on duplicate key
   });
 }
 

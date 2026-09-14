@@ -7,6 +7,11 @@ import {
   createDbOrder,
   recordAuditLog,
 } from "@/lib/db";
+import {
+  sanitizeMessage,
+  validateOrderParams,
+  deriveIdempotencyKey,
+} from "@/lib/guardrails";
 import { Product } from "@/types/product";
 
 export const dynamic = "force-dynamic";
@@ -131,6 +136,36 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // --- Prompt Injection Sanitization Gate ---
+    const sanitization = sanitizeMessage(message);
+    if (!sanitization.safe) {
+      const latencyMs = Math.round(performance.now() - startTime);
+      await recordAuditLog({
+        module: "GUARDRAIL_EVAL",
+        tool: "sanitizeMessage",
+        message: sanitization.rejectionReason || "Prompt injection or invalid message rejected.",
+        guardrailStatus: "REJECTED",
+        executionTimeMs: latencyMs,
+        params: { rawLength: typeof message === "string" ? message.length : null },
+        error: sanitization.rejectionReason,
+      });
+      return NextResponse.json(
+        {
+          error: sanitization.rejectionReason,
+          auditLog: {
+            timestamp: getLogTimestamp(),
+            tool: "sanitizeMessage",
+            params: {},
+            guardrailStatus: "REJECTED",
+            confidence: 1.0,
+            latencyMs,
+          },
+        },
+        { status: 400 }
+      );
+    }
+    const safeMessage = sanitization.sanitizedMessage;
+
     // Validate Gemini API Key
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
@@ -169,10 +204,12 @@ export async function POST(req: NextRequest) {
       contents.push(...prunedHistory);
     }
 
+    // Use sanitized message — prompt injection patterns have been stripped
     contents.push({
       role: "user",
-      parts: [{ text: message }],
+      parts: [{ text: safeMessage }],
     });
+
 
     // System instruction passed in config
     const systemInstruction = `You are AgentPay Autonomous Commerce Copilot. 
@@ -434,7 +471,7 @@ async function executeToolWithGuardrails(
     const quantity = Number(args.quantity) || 1;
     const user_confirmed = Boolean(args.user_confirmed);
 
-    // Direct database lookup
+    // Direct database lookup (needed for unitPrice in validateOrderParams)
     const product = await getProductBySku(sku);
     const latencyMs = () => Math.round(performance.now() - startTime);
 
@@ -620,9 +657,9 @@ async function executeToolWithGuardrails(
 
     if (razorpay) {
       try {
-        const receipt = `rcpt_${Date.now().toString(36)}_${Math.random()
-          .toString(36)
-          .substring(2, 6)}`;
+        // Derive a deterministic idempotency key (5-min window) to prevent
+        // duplicate Razorpay orders on retry / concurrent agent invocations
+        const receipt = deriveIdempotencyKey(product.sku, quantity);
 
         razorpayOrder = await razorpay.orders.create({
           amount: totalPrice * 100, // Amount in paise (1 INR = 100 paise)
