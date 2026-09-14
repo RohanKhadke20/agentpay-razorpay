@@ -1,34 +1,73 @@
-# 🤖 AgentPay Razorpay — Autonomous AI Agent Payment Orchestration
+# 🤖 AgentPay Razorpay
 
-> An enterprise-grade integration framework empowering autonomous AI agents to negotiate, orchestrate, and settle real-time financial transactions via Razorpay and Google Gemini AI function calling.
+<div align="center">
+
+[![Next.js 14](https://img.shields.io/badge/Next.js-14.2-black?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org/)
+[![Google Gemini](https://img.shields.io/badge/Google%20Gemini-AI%20Function%20Calling-4285F4?style=for-the-badge&logo=google&logoColor=white)](https://aistudio.google.com/)
+[![Razorpay](https://img.shields.io/badge/Razorpay-Payments%20SDK-0C2340?style=for-the-badge&logo=razorpay&logoColor=white)](https://razorpay.com/)
+[![Prisma ORM](https://img.shields.io/badge/Prisma-6.19-2D3748?style=for-the-badge&logo=prisma&logoColor=white)](https://www.prisma.io/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.6-blue?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg?style=for-the-badge)](LICENSE)
+
+**Autonomous AI Agent Payment Orchestration Protocol with Cryptographic Webhook Verification**
+
+[Quick Start](#-quick-start-guide) &bull; [Sequence Flow](#-transaction-sequence-flow) &bull; [Architecture](#-key-architectural-features) &bull; [Contributing](#-contributing)
+
+</div>
 
 ---
 
 ## 🌟 Overview
 
-As autonomous AI agents evolve from conversational assistants into economic actors that execute tasks independently (e.g., booking compute instances, purchasing API credits, fulfilling procurement requests), they require a secure, cryptographically verified payment execution layer.
+**AgentPay Razorpay** provides an autonomous financial execution and payment settlement layer for AI agents. Powered by **Google Gemini AI Function Calling** and **Razorpay Payments API**, it bridges conversational agent reasoning with verifiable financial transactions, zero-trust cryptographic signature validation, and persistent transaction ledgers.
 
-**AgentPay Razorpay** provides an end-to-end payment gateway and AI agent interface built on **Next.js 14 (App Router)**, **Google Gemini 2.0 / 1.5 Pro Flash**, **Razorpay Payments SDK**, and **Prisma ORM**.
+---
+
+## 🔄 Transaction Sequence Flow
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant Frontend as AgentPay Dashboard (Next.js 14)
+    participant AgentRoute as /api/agent/interact
+    participant Gemini as Google Gemini AI (Function Calling)
+    participant Broker as Payment Broker
+    participant Razorpay as Razorpay Payments API
+    participant Webhook as /api/webhooks/razorpay
+    participant DB as SQLite / Prisma Ledger
+
+    User->>Frontend: "Purchase 2 Quantum Units for Node 4"
+    Frontend->>AgentRoute: POST natural language prompt
+    AgentRoute->>Gemini: Stream intent + declare tool definitions
+    Gemini-->>AgentRoute: Tool Call: createPaymentOrder(qty=2, item='Quantum Units')
+    AgentRoute->>Broker: Validate catalog price & stock
+    Broker->>Razorpay: orders.create({ amount: 19900, currency: 'INR' })
+    Razorpay-->>Broker: Order ID: order_N91xYk...
+    Broker->>DB: INSERT INTO Order (status='CREATED')
+    Broker-->>Frontend: Return Order ID & Checkout Payload
+    Frontend->>User: Launch Razorpay Modal (UPI / Card)
+    User->>Razorpay: Complete authorization
+    Razorpay->>Webhook: POST payment.captured + HMAC Signature
+    Webhook->>Webhook: Cryptographic SHA-256 verification
+    Webhook->>DB: UPDATE Order SET status='PAID'
+    Webhook-->>Frontend: Event Confirmation
+    Frontend->>User: "Payment Confirmed! Ledger Updated."
+```
 
 ---
 
 ## 🚀 Key Architectural Features
 
-- **🧠 Google Gemini Function Calling (`@google/genai`)**:
-  - The AI agent dynamically parses natural language purchase requests, checks inventory, constructs order items, and executes the `createPaymentOrder` tool call autonomously.
-- **💳 Razorpay Payment Gateway Integration**:
-  - Automated Razorpay Order creation with currency normalization, itemized receipts, and deterministic checkout URLs.
-  - Seamless frontend modal checkout execution with client callback handling.
-- **🔐 Cryptographic Webhook Verification**:
-  - HMAC SHA-256 signature validation on `/api/webhooks/razorpay` to prevent replay attacks and spoofed payment notifications.
-- **📊 Real-Time Transaction Ledger**:
-  - SQLite database orchestrated via **Prisma ORM** maintaining persistent audit trails of orders, agent actions, payment states (`CREATED`, `PAID`, `FAILED`), and webhook events.
-- **🎨 Glassmorphic Cyber UI**:
-  - Interactive dual-panel dashboard featuring live Agent Reasoning Streams, Terminal logs, and Order Cart breakdowns.
+- **🧠 Google Gemini Function Calling**: Dynamic natural language parsing into strongly typed tool payloads (`createPaymentOrder`).
+- **💳 Deterministic Razorpay Orders**: Automated order creation with currency normalization and checkout modal integration.
+- **🔐 Cryptographic HMAC Verification**: Zero-trust webhook validation verifying SHA-256 signatures against replay and spoofing attacks.
+- **📊 Real-Time Transaction Ledger**: Persistent SQLite storage managed with **Prisma ORM** maintaining complete audit records of agent decisions.
+- **🧪 Zero-Friction Test Script**: Built-in test runner (`npx tsx scripts/test-agent.ts`) allowing complete simulation without live cards.
 
 ---
 
-## 📁 Repository Structure
+## 📂 Repository Structure
 
 ```text
 agentpay-razorpay/
@@ -44,46 +83,30 @@ agentpay-razorpay/
 │   ├── schema.prisma          # Relational database models (Order, Transaction, WebhookLog)
 │   └── dev.db                 # Local SQLite database
 ├── lib/                       # Razorpay client & Gemini AI configurations
-├── types/                     # TypeScript definitions
+├── scripts/                   # Headless test scripts (test-agent.ts)
 ├── .env.example               # Sanitized environment configuration template
+├── LICENSE                    # MIT Open-Source License
+├── CONTRIBUTING.md            # Contributor guidelines
 └── README.md                  # Project documentation
 ```
 
 ---
 
-## 🛠️ Technology Stack
-
-| Layer | Technology |
-| :--- | :--- |
-| **Framework** | Next.js 14 (App Router) + TypeScript |
-| **AI Engine** | Google Gemini API (`@google/genai`) |
-| **Payments** | Razorpay Node.js SDK + Razorpay Checkout JS |
-| **Database & ORM** | SQLite + Prisma ORM |
-| **Styling** | Tailwind CSS + Lucide React |
-
----
-
 ## 🏃 Quick Start Guide
 
-### 1. Prerequisites
-- Node.js 18+ installed
-- Razorpay Test Account ([razorpay.com](https://razorpay.com/))
-- Google AI Studio API Key ([aistudio.google.com](https://aistudio.google.com/))
-
-### 2. Installation
+### 1. Installation
 ```bash
 git clone https://github.com/RohanKhadke20/agentpay-razorpay.git
 cd agentpay-razorpay
 npm install
 ```
 
-### 3. Environment Configuration
-Copy the sample environment file and configure your API keys:
+### 2. Environment Configuration
 ```bash
 cp .env.example .env.local
 ```
 
-Edit `.env.local`:
+Edit `.env.local` with your developer keys:
 ```env
 GEMINI_API_KEY=your_gemini_api_key
 RAZORPAY_KEY_ID=rzp_test_your_key_id
@@ -93,30 +116,22 @@ RAZORPAY_WEBHOOK_SECRET=your_webhook_secret
 DATABASE_URL="file:./dev.db"
 ```
 
-### 4. Database Setup
-Generate Prisma client and run migrations:
+### 3. Database Initialization
 ```bash
 npx prisma generate
 npx prisma db push
 ```
 
-### 5. Running Locally
+### 4. Running Locally
 ```bash
 npm run dev
 ```
 
-Visit `http://localhost:3000` to interact with the autonomous payment agent.
+Visit [http://localhost:3000](http://localhost:3000) to interact with the autonomous payment agent.
 
 ---
 
-## 🧪 Security Standards
+## 📜 License & Community
 
-- **Zero Secret Exposure**: `.env` and `.env.local` files are strictly excluded from version control via `.gitignore`.
-- **HMAC Signatures**: Every incoming payment webhook is cryptographically verified against the configured webhook secret before order status updates are committed.
-- **Type-Safe Validation**: All agent tool inputs and payment payloads are strictly typed with TypeScript.
-
----
-
-## 📜 License
-
-MIT License &copy; 2026 Rohan Khadke.
+- Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for details.
+- Review [`CONTRIBUTING.md`](CONTRIBUTING.md) for contribution guidelines.
