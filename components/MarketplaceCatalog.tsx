@@ -120,7 +120,7 @@ export const MarketplaceCatalog: React.FC<MarketplaceCatalogProps> = ({
         {filteredProducts.length === 0 && (
           <div className="col-span-full py-16 text-center text-on-surface-variant font-mono text-xs flex flex-col items-center justify-center gap-2">
             <PackageCheck className="w-8 h-8 text-outline opacity-50" />
-            <p>No products matching "{searchQuery}"</p>
+            <p>No products matching &quot;{searchQuery}&quot;</p>
             <button
               onClick={() => {
                 setSearchQuery("");

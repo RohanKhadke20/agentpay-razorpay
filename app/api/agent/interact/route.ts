@@ -11,6 +11,7 @@ import {
   sanitizeMessage,
   validateOrderParams,
   deriveIdempotencyKey,
+  validateGeminiFunctionCall,
 } from "@/lib/guardrails";
 import { Product } from "@/types/product";
 
@@ -258,11 +259,19 @@ IMPORTANT RULES:
     const functionCalls = geminiResponse.functionCalls;
 
     if (functionCalls && functionCalls.length > 0) {
-      const call = functionCalls[0];
-      const toolName = call.name || "";
-      const args = (call.args || {}) as Record<string, any>;
+      const validation = validateGeminiFunctionCall(functionCalls[0]);
+      if (!validation.valid) {
+        return NextResponse.json(
+          { error: "Invalid Gemini function call payload" },
+          { status: 502 }
+        );
+      }
 
-      return await executeToolWithGuardrails(toolName, args, startTime);
+      return await executeToolWithGuardrails(
+        validation.toolName,
+        validation.args,
+        startTime
+      );
     }
 
     // No tool called -> direct conversational text response

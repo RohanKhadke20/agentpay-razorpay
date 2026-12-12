@@ -225,6 +225,94 @@ export function validateOrderParams(params: {
   };
 }
 
+export type GeminiToolName =
+  | "list_products"
+  | "check_inventory"
+  | "create_razorpay_order";
+
+export type GeminiFunctionCallValidationResult =
+  | { valid: true; toolName: GeminiToolName; args: Record<string, unknown> }
+  | { valid: false; rejectionReason: string };
+
+const GEMINI_TOOL_ARGUMENTS: Record<
+  GeminiToolName,
+  { required: string[]; types: Record<string, "string" | "number" | "boolean"> }
+> = {
+  list_products: {
+    required: [],
+    types: { query: "string", category: "string", max_price: "number" },
+  },
+  check_inventory: {
+    required: ["sku"],
+    types: { sku: "string" },
+  },
+  create_razorpay_order: {
+    required: ["sku", "quantity", "user_confirmed"],
+    types: { sku: "string", quantity: "number", user_confirmed: "boolean" },
+  },
+};
+
+export function validateGeminiFunctionCall(
+  call: unknown
+): GeminiFunctionCallValidationResult {
+  if (typeof call !== "object" || call === null || Array.isArray(call)) {
+    return { valid: false, rejectionReason: "Function call must be an object" };
+  }
+
+  const candidate = call as { name?: unknown; args?: unknown };
+  if (
+    typeof candidate.name !== "string" ||
+    !Object.prototype.hasOwnProperty.call(GEMINI_TOOL_ARGUMENTS, candidate.name)
+  ) {
+    return { valid: false, rejectionReason: "Function call has an unknown tool name" };
+  }
+
+  if (
+    typeof candidate.args !== "object" ||
+    candidate.args === null ||
+    Array.isArray(candidate.args)
+  ) {
+    return { valid: false, rejectionReason: "Function call arguments must be an object" };
+  }
+
+  const toolName = candidate.name as GeminiToolName;
+  const args = candidate.args as Record<string, unknown>;
+  const schema = GEMINI_TOOL_ARGUMENTS[toolName];
+
+  for (const key of Object.keys(args)) {
+    const expectedType = schema.types[key];
+    const value = args[key];
+    if (
+      !expectedType ||
+      typeof value !== expectedType ||
+      (expectedType === "number" && !Number.isFinite(value))
+    ) {
+      return {
+        valid: false,
+        rejectionReason: `Function call has an invalid argument: ${key}`,
+      };
+    }
+  }
+
+  for (const key of schema.required) {
+    if (!Object.prototype.hasOwnProperty.call(args, key)) {
+      return {
+        valid: false,
+        rejectionReason: `Function call is missing a required argument: ${key}`,
+      };
+    }
+  }
+
+  if (toolName === "create_razorpay_order" && !Number.isInteger(args.quantity)) {
+    return {
+      valid: false,
+      rejectionReason: "Function call quantity must be an integer",
+    };
+  }
+
+  return { valid: true, toolName, args };
+}
+
 // ---------------------------------------------------------------------------
 // Idempotency helpers
 // ---------------------------------------------------------------------------
