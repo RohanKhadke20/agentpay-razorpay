@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import crypto from "crypto";
 import { processVerifiedWebhookPayment, recordAuditLog } from "@/lib/db";
+import { verifyWebhookSignature } from "@/lib/razorpay";
 
 export const dynamic = "force-dynamic";
 
@@ -23,21 +23,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 2. Compute expected HMAC SHA256 signature
-    const expectedSignature = crypto
-      .createHmac("sha256", webhookSecret)
-      .update(rawBody)
-      .digest("hex");
-
-    const signatureBuffer = Buffer.from(signature, "utf-8");
-    const expectedBuffer = Buffer.from(expectedSignature, "utf-8");
-
-    let isSignatureValid = false;
-    if (signatureBuffer.length === expectedBuffer.length) {
-      isSignatureValid = crypto.timingSafeEqual(signatureBuffer, expectedBuffer);
-    }
-
-    if (!isSignatureValid) {
+    // 2. Verify the HMAC SHA256 signature
+    if (!verifyWebhookSignature(rawBody, signature, webhookSecret)) {
       console.error("[WEBHOOK REJECTION] Invalid webhook signature detected.");
 
       await recordAuditLog({

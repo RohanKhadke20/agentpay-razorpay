@@ -250,7 +250,7 @@ export const AuditLogs: React.FC<AuditLogsProps> = ({
 
             {filteredLogs.length === 0 && (
               <div className="py-8 text-center text-outline-variant text-xs">
-                No telemetry logs matching "{selectedModule}".
+                No telemetry logs matching &quot;{selectedModule}&quot;.
               </div>
             )}
           </div>

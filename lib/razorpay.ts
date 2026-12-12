@@ -113,3 +113,17 @@ export function generateWebhookSignature(
 ): string {
   return crypto.createHmac("sha256", secret).update(rawBody).digest("hex");
 }
+
+export function verifyWebhookSignature(
+  rawBody: string,
+  signature: string,
+  secret: string = process.env.RAZORPAY_WEBHOOK_SECRET || "agentpay_webhook_secret_test_2026"
+): boolean {
+  if (!/^[\da-f]{64}$/i.test(signature)) {
+    return false;
+  }
+
+  const signatureBuffer = Buffer.from(signature, "hex");
+  const expectedBuffer = Buffer.from(generateWebhookSignature(rawBody, secret), "hex");
+  return crypto.timingSafeEqual(signatureBuffer, expectedBuffer);
+}
